@@ -48,17 +48,23 @@ function withUsbManifest(config) {
         )
       );
       if (!hasUsbFilter) {
+        // <intent-filter> gets only the action — meta-data must NOT go inside intent-filter
         mainActivity['intent-filter'].push({
           action: [{ $: { 'android:name': 'android.hardware.usb.action.USB_DEVICE_ATTACHED' } }],
-          'meta-data': [
-            {
-              $: {
-                'android:name': 'android.hardware.usb.action.USB_DEVICE_ATTACHED',
-                'android:resource': '@xml/usb_device_filter',
-              },
-            },
-          ],
         });
+        // <meta-data> is a sibling of <intent-filter>, directly inside <activity>
+        if (!mainActivity['meta-data']) mainActivity['meta-data'] = [];
+        const hasUsbMeta = mainActivity['meta-data'].some(
+          (m) => m.$?.['android:name'] === 'android.hardware.usb.action.USB_DEVICE_ATTACHED'
+        );
+        if (!hasUsbMeta) {
+          mainActivity['meta-data'].push({
+            $: {
+              'android:name': 'android.hardware.usb.action.USB_DEVICE_ATTACHED',
+              'android:resource': '@xml/usb_device_filter',
+            },
+          });
+        }
       }
     }
 
