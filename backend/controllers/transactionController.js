@@ -242,8 +242,8 @@ exports.updateTransaction = async (req, res) => {
     if (!transaction) return res.status(404).json({ success: false, message: 'Transaction not found' });
 
     const { newIssueItems } = req.body;
-    if (!newIssueItems || newIssueItems.length === 0) {
-      return res.status(400).json({ success: false, message: 'At least one item is required' });
+    if (!Array.isArray(newIssueItems)) {
+      return res.status(400).json({ success: false, message: 'newIssueItems must be an array' });
     }
 
     // Build maps keyed by stockId string for comparison

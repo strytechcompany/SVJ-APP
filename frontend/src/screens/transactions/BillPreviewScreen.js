@@ -473,7 +473,7 @@ export default function BillPreviewScreen({ navigation, route }) {
                   let res;
                   if (transaction.editTransactionId) {
                     res = await transactionAPI.update(transaction.editTransactionId, {
-                      newIssueItems: transaction.issueItems,
+                      newIssueItems: transaction.issueItems || [],
                     });
                   } else {
                     res = await transactionAPI.create(transaction);

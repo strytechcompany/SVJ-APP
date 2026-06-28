@@ -84,9 +84,37 @@ export default function TransactionCalculationScreen({ navigation, route }) {
   const [receiptGoldRate, setReceiptGoldRate] = useState('');
   const [receiptAmountManual, setReceiptAmountManual] = useState('');
 
-  // Arrays
-  const [issueItems, setIssueItems] = useState([]);
-  const [receiptItems, setReceiptItems] = useState([]);
+  // Arrays — lazy init from prefilledData so items are available on first render
+  const [issueItems, setIssueItems] = useState(() => {
+    if (!prefilledData?.issueItems?.length) return [];
+    return prefilledData.issueItems.map((i, idx) => ({
+      id: String(Date.now() + idx),
+      stockId: typeof i.stockId === 'object' ? i.stockId?._id : i.stockId,
+      itemNumber: i.itemNumber || '',
+      itemName: i.itemName || '',
+      weight: i.weight || 0,
+      count: i.count || 1,
+      sriCost: i.sriCost || 0,
+      sriBill: i.sriBill || 0,
+      plus: i.plus || 0,
+      purity: i.purity || 0,
+      amount: i.amount || 0,
+    }));
+  });
+  const [receiptItems, setReceiptItems] = useState(() => {
+    if (!prefilledData?.receiptItems?.length) return [];
+    return prefilledData.receiptItems.map((i, idx) => ({
+      id: String(Date.now() + idx + 10000),
+      receiptType: i.receiptType || '',
+      weight: i.weight || 0,
+      less: i.less || 0,
+      actualTouch: i.actualTouch || 0,
+      takenTouch: i.takenTouch || 0,
+      goldRate: i.goldRate || 0,
+      purity: i.purity || 0,
+      amount: i.amount || 0,
+    }));
+  });
 
   // Payment
   const [paymentMode, setPaymentMode] = useState('Cash'); // Cash, Online Payment, Card, Debt, Gold
@@ -151,36 +179,6 @@ export default function TransactionCalculationScreen({ navigation, route }) {
     if (prefilledData.commonBillNo) setCommonBillNo(prefilledData.commonBillNo);
     if (prefilledData.goldRate) setGlobalGoldRate(String(prefilledData.goldRate));
     if (prefilledData.description) setDescription(prefilledData.description);
-
-    if (prefilledData.issueItems?.length) {
-      setIssueItems(prefilledData.issueItems.map((i, idx) => ({
-        id: String(Date.now() + idx),
-        stockId: typeof i.stockId === 'object' ? i.stockId?._id : i.stockId,
-        itemNumber: i.itemNumber || '',
-        itemName: i.itemName || '',
-        weight: i.weight || 0,
-        count: i.count || 1,
-        sriCost: i.sriCost || 0,
-        sriBill: i.sriBill || 0,
-        plus: i.plus || 0,
-        purity: i.purity || 0,
-        amount: i.amount || 0,
-      })));
-    }
-
-    if (prefilledData.receiptItems?.length) {
-      setReceiptItems(prefilledData.receiptItems.map((i, idx) => ({
-        id: String(Date.now() + idx + 10000),
-        receiptType: i.receiptType || '',
-        weight: i.weight || 0,
-        less: i.less || 0,
-        actualTouch: i.actualTouch || 0,
-        takenTouch: i.takenTouch || 0,
-        goldRate: i.goldRate || 0,
-        purity: i.purity || 0,
-        amount: i.amount || 0,
-      })));
-    }
 
     if (prefilledData.paymentMode) {
       setPaymentMode(prefilledData.paymentMode);
