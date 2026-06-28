@@ -470,14 +470,22 @@ export default function BillPreviewScreen({ navigation, route }) {
                 if (saving) return;
                 setSaving(true);
                 try {
-                  const res = await transactionAPI.create(transaction);
+                  let res;
+                  if (transaction.editTransactionId) {
+                    res = await transactionAPI.update(transaction.editTransactionId, transaction);
+                  } else {
+                    res = await transactionAPI.create(transaction);
+                  }
                   if (res.data.success) {
-                    Alert.alert('Success', 'Transaction Saved Successfully');
-                    navigation.reset({ index: 0, routes: [{ name: 'Main' }] });
+                    Alert.alert(
+                      'Success',
+                      transaction.editTransactionId ? 'Bill Updated Successfully' : 'Transaction Saved Successfully',
+                      [{ text: 'OK', onPress: () => navigation.reset({ index: 0, routes: [{ name: 'Main' }] }) }]
+                    );
                   }
                 } catch (err) {
                   console.error(err);
-                  Alert.alert('Error', 'Failed to save transaction.');
+                  Alert.alert('Error', err.response?.data?.message || 'Failed to save transaction.');
                 } finally {
                   setSaving(false);
                 }

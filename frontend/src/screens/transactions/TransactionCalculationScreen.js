@@ -17,7 +17,7 @@ const BG = '#F8F4E8';
 export default function TransactionCalculationScreen({ navigation, route }) {
   const insets = useSafeAreaInsets();
   const topPad = insets.top || (Platform.OS === 'android' ? StatusBar.currentHeight || 24 : 44);
-  const { type, customerId } = route.params || {};
+  const { type, customerId, editTransactionId = null, prefilledData = null } = route.params || {};
   const { clearTransaction } = useTransaction();
   const { goldRate: dashGoldRate } = useDashboard();
 
@@ -143,6 +143,71 @@ export default function TransactionCalculationScreen({ navigation, route }) {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
   }, [customerId, dashGoldRate]);
+
+  // Pre-fill all fields when opening an existing bill for editing
+  useEffect(() => {
+    if (!prefilledData) return;
+
+    if (prefilledData.commonBillNo) setCommonBillNo(prefilledData.commonBillNo);
+    if (prefilledData.goldRate) setGlobalGoldRate(String(prefilledData.goldRate));
+    if (prefilledData.description) setDescription(prefilledData.description);
+
+    if (prefilledData.issueItems?.length) {
+      setIssueItems(prefilledData.issueItems.map((i, idx) => ({
+        id: String(Date.now() + idx),
+        stockId: typeof i.stockId === 'object' ? i.stockId?._id : i.stockId,
+        itemNumber: i.itemNumber || '',
+        itemName: i.itemName || '',
+        weight: i.weight || 0,
+        count: i.count || 1,
+        sriCost: i.sriCost || 0,
+        sriBill: i.sriBill || 0,
+        plus: i.plus || 0,
+        purity: i.purity || 0,
+        amount: i.amount || 0,
+      })));
+    }
+
+    if (prefilledData.receiptItems?.length) {
+      setReceiptItems(prefilledData.receiptItems.map((i, idx) => ({
+        id: String(Date.now() + idx + 10000),
+        receiptType: i.receiptType || '',
+        weight: i.weight || 0,
+        less: i.less || 0,
+        actualTouch: i.actualTouch || 0,
+        takenTouch: i.takenTouch || 0,
+        goldRate: i.goldRate || 0,
+        purity: i.purity || 0,
+        amount: i.amount || 0,
+      })));
+    }
+
+    if (prefilledData.paymentMode) {
+      setPaymentMode(prefilledData.paymentMode);
+      const collectedAmt = prefilledData.paymentMode === 'Gold'
+        ? (prefilledData.goldConvertedAmount || 0)
+        : (prefilledData.paymentDetails?.amount || 0);
+      if (collectedAmt > 0) {
+        setPaymentAmount(String(collectedAmt));
+        setConfirmedPayment({
+          amount: collectedAmt,
+          grams: prefilledData.convertedGram || 0,
+          mode: prefilledData.paymentMode,
+        });
+      }
+      if (prefilledData.paymentMode === 'Gold') {
+        setGoldPayWeight(String(prefilledData.goldPaymentWeight || ''));
+        setGoldPayPurity(prefilledData.goldPaymentPurity || '22K (916)');
+      }
+    }
+
+    if (prefilledData.gstDetails) {
+      setGstOn(prefilledData.gstDetails.isOn || false);
+      if (prefilledData.gstDetails.cgstPercent != null) setCgstPercent(String(prefilledData.gstDetails.cgstPercent));
+      if (prefilledData.gstDetails.sgstPercent != null) setSgstPercent(String(prefilledData.gstDetails.sgstPercent));
+      if (prefilledData.gstDetails.hsnCode) setHsnCode(prefilledData.gstDetails.hsnCode);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle Stock Dropdown Search
   useEffect(() => {
@@ -490,7 +555,8 @@ export default function TransactionCalculationScreen({ navigation, route }) {
       outstandingAmount: Math.max(0, transactionOutstanding),
       outstandingGram: activeGoldRate ? (Math.max(0, transactionOutstanding) / activeGoldRate) : 0,
       status: Math.max(0, transactionOutstanding) > 0 ? 'PARTIAL' : 'PAID',
-      createdAt: new Date().toISOString()
+      createdAt: new Date().toISOString(),
+      editTransactionId: editTransactionId || undefined,
     };
 
     // Navigate to preview screen WITHOUT saving
