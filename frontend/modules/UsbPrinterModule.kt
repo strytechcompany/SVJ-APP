@@ -18,6 +18,7 @@ import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
 
+@SuppressLint("UnspecifiedRegisterReceiverFlag")
 class UsbPrinterModule(reactContext: ReactApplicationContext)
     : ReactContextBaseJavaModule(reactContext) {
 
@@ -65,8 +66,11 @@ class UsbPrinterModule(reactContext: ReactApplicationContext)
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     init {
+        registerReceivers()
+    }
+
+    private fun registerReceivers() {
         val ctx = reactApplicationContext
         if (Build.VERSION.SDK_INT >= 33) {
             ctx.registerReceiver(permissionReceiver, IntentFilter(ACTION_PERMISSION), Context.RECEIVER_NOT_EXPORTED)

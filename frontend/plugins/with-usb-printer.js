@@ -135,17 +135,17 @@ function withUsbMainApplication(config) {
 
     // Add package registration if not already present
     if (!modResults.contents.includes(ADD_PACKAGE)) {
-      if (modResults.contents.includes('Packages that cannot be autolinked')) {
-        // Standard Expo template comment — insert after it
+      // Primary: insert immediately inside the apply { } block so `add` is always in scope
+      if (modResults.contents.includes('PackageList(this).packages.apply {')) {
+        modResults.contents = modResults.contents.replace(
+          'PackageList(this).packages.apply {',
+          `PackageList(this).packages.apply {\n              ${ADD_PACKAGE}`
+        );
+      } else if (modResults.contents.includes('Packages that cannot be autolinked')) {
+        // Fallback for older Expo templates that use a different pattern
         modResults.contents = modResults.contents.replace(
           /\/\/ Packages that cannot be autolinked[^\n]*/,
           `// Packages that cannot be autolinked yet can be added manually here\n            ${ADD_PACKAGE}`
-        );
-      } else {
-        // Fallback: insert immediately inside the apply { } block
-        modResults.contents = modResults.contents.replace(
-          'PackageList(this).packages.apply {',
-          `PackageList(this).packages.apply {\n            ${ADD_PACKAGE}`
         );
       }
     }
