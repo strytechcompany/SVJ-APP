@@ -120,6 +120,7 @@ export default function TransactionManagementScreen({ navigation }) {
       const bill = res.data.data;
       const customerId = typeof bill.customerId === 'object' ? bill.customerId._id : bill.customerId;
       navigation.navigate(`${bill.transactionType}Calculation`, {
+        type: bill.transactionType,
         customerId,
         editTransactionId: bill._id,
         prefilledData: bill,

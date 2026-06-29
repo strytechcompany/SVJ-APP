@@ -35,6 +35,10 @@ const StockMovementSchema = new mongoose.Schema(
     transactionType: {
       type: String,
     },
+    stockSnapshot: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
   },
   {
     timestamps: true,

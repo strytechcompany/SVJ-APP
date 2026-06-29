@@ -474,6 +474,16 @@ export default function BillPreviewScreen({ navigation, route }) {
                   if (transaction.editTransactionId) {
                     res = await transactionAPI.update(transaction.editTransactionId, {
                       newIssueItems: transaction.issueItems || [],
+                      newReceiptItems: transaction.receiptItems || [],
+                      receiptTotalWeight: transaction.receiptTotalWeight || 0,
+                      receiptTotalAmount: transaction.receiptTotalAmount || 0,
+                      collectedAmount: transaction.collectedAmount || 0,
+                      paymentMode: transaction.paymentMode || 'Cash',
+                      paymentDetails: transaction.paymentDetails || {},
+                      goldPaymentWeight: transaction.goldPaymentWeight || 0,
+                      goldPaymentPurity: transaction.goldPaymentPurity || '22K (916)',
+                      goldConvertedAmount: transaction.goldConvertedAmount || 0,
+                      convertedGram: transaction.convertedGram || 0,
                     });
                   } else {
                     res = await transactionAPI.create(transaction);

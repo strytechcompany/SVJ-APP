@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity, RefreshControl,
   Platform, StatusBar, Alert, ActivityIndicator
@@ -34,13 +35,15 @@ export default function StockManagementScreen({ navigation }) {
     loading, refreshing, error, onRefresh
   } = useStock();
 
-  // Initial load
-  useEffect(() => {
-    fetchStocks({ search: '', category: 'All' }, true);
-    fetchSummary();
-    fetchReceivedInventory({ filter: 'All' }, true);
-    fetchReceivedSummary();
-  }, []);
+  // Refresh every time this screen comes into focus (e.g., after a bill edit restores stock)
+  useFocusEffect(
+    useCallback(() => {
+      fetchStocks({ search: '', category: 'All' }, true);
+      fetchSummary();
+      fetchReceivedInventory({ filter: 'All' }, true);
+      fetchReceivedSummary();
+    }, [])
+  );
 
   // --- Showroom Handlers ---
   const handleSearch = useCallback((text) => {
@@ -164,8 +167,8 @@ export default function StockManagementScreen({ navigation }) {
                 />
                 <View style={styles.filterWrapper}>
                   <CategoryFilter
-                    selectedCategory={selectedCategory}
-                    onSelectCategory={handleCategorySelect}
+                    selected={selectedCategory}
+                    onSelect={handleCategorySelect}
                   />
                 </View>
               </View>

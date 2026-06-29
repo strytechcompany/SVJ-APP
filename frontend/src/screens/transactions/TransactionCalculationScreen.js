@@ -126,6 +126,10 @@ export default function TransactionCalculationScreen({ navigation, route }) {
   // Description
   const [description, setDescription] = useState('');
 
+  // Editable customer balance overrides
+  const [oldBalanceInput, setOldBalanceInput] = useState('');
+  const [advanceInput, setAdvanceInput] = useState('');
+
   // Common Bill No
   const [commonBillNo, setCommonBillNo] = useState('');
 
@@ -160,7 +164,11 @@ export default function TransactionCalculationScreen({ navigation, route }) {
     const loadCustomer = async () => {
       try {
         const res = await customerAPI.getById(customerId);
-        if (res.data.success) setCustomer(res.data.data);
+        if (res.data.success) {
+          setCustomer(res.data.data);
+          setOldBalanceInput(String(res.data.data.oldBalance || 0));
+          setAdvanceInput(String(res.data.data.advance || 0));
+        }
       } catch (e) {
         Alert.alert('Error', 'Failed to load customer');
       }
@@ -205,6 +213,9 @@ export default function TransactionCalculationScreen({ navigation, route }) {
       if (prefilledData.gstDetails.sgstPercent != null) setSgstPercent(String(prefilledData.gstDetails.sgstPercent));
       if (prefilledData.gstDetails.hsnCode) setHsnCode(prefilledData.gstDetails.hsnCode);
     }
+
+    if (prefilledData.oldBalanceBefore != null) setOldBalanceInput(String(prefilledData.oldBalanceBefore));
+    if (prefilledData.advanceBalanceBefore != null) setAdvanceInput(String(prefilledData.advanceBalanceBefore));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle Stock Dropdown Search
@@ -453,8 +464,8 @@ export default function TransactionCalculationScreen({ navigation, route }) {
   };
 
   // Calculate Balances Before and After based on confirmed payment
-  const oldBalanceBefore = customer?.oldBalance || 0;
-  const advanceBalanceBefore = customer?.advance || 0;
+  const oldBalanceBefore = parseFloat(oldBalanceInput) || 0;
+  const advanceBalanceBefore = parseFloat(advanceInput) || 0;
 
   let oldBalanceAfter = oldBalanceBefore;
   let advanceBalanceAfter = advanceBalanceBefore;
@@ -599,12 +610,22 @@ export default function TransactionCalculationScreen({ navigation, route }) {
           </View>
           <View style={styles.balances}>
             <View style={styles.balBox}>
-              <Text style={styles.balLabel}>Old Balance</Text>
-              <Text style={styles.balValRed}>{Number(customer.oldBalance || 0).toFixed(3)} g</Text>
+              <Text style={styles.balLabel}>Old Balance (g)</Text>
+              <TextInput
+                style={[styles.balValRed, { borderBottomWidth: 1, borderColor: '#D32F2F', minWidth: 70, textAlign: 'center', paddingVertical: 2 }]}
+                keyboardType="numeric"
+                value={oldBalanceInput}
+                onChangeText={setOldBalanceInput}
+              />
             </View>
             <View style={styles.balBox}>
-              <Text style={styles.balLabel}>Advance</Text>
-              <Text style={styles.balValGreen}>{Number(customer.advance || 0).toFixed(3)} g</Text>
+              <Text style={styles.balLabel}>Advance (g)</Text>
+              <TextInput
+                style={[styles.balValGreen, { borderBottomWidth: 1, borderColor: '#2E7D32', minWidth: 70, textAlign: 'center', paddingVertical: 2 }]}
+                keyboardType="numeric"
+                value={advanceInput}
+                onChangeText={setAdvanceInput}
+              />
             </View>
           </View>
 
@@ -706,11 +727,11 @@ export default function TransactionCalculationScreen({ navigation, route }) {
           <View style={styles.gridRow}>
             <View style={styles.gridItem}>
               <Text style={styles.inputLabel}>Weight (g)</Text>
-              <TextInput style={styles.inputDisabled} value={issueWeight} editable={false} />
+              <TextInput style={styles.input} keyboardType="numeric" value={issueWeight} onChangeText={setIssueWeight} />
             </View>
             <View style={styles.gridItem}>
               <Text style={styles.inputLabel}>SRI Cost (%)</Text>
-              <TextInput style={styles.inputDisabled} value={issueSRICost} editable={false} />
+              <TextInput style={styles.input} keyboardType="numeric" value={issueSRICost} onChangeText={setIssueSRICost} />
             </View>
           </View>
 

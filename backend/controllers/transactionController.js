@@ -79,23 +79,19 @@ exports.createTransaction = async (req, res) => {
       for (const item of issueItems) {
         if (item.stockId) {
           const countToDeduct = Math.abs(item.count || 1);
-          
+
+          // Snapshot stock BEFORE modifying so we can restore it later if deleted
+          const stockRecord = await Stock.findById(item.stockId);
+          const stockSnapshot = stockRecord ? stockRecord.toObject() : null;
+
           // Decrement stock quantity
           const updatedStock = await Stock.findByIdAndUpdate(
-            item.stockId, 
+            item.stockId,
             { $inc: { quantity: -countToDeduct } },
             { new: true }
           );
 
-          // If stock hits 0, mark as unavailable
-          if (updatedStock && updatedStock.quantity <= 0) {
-            updatedStock.isAvailable = false;
-            // Prevent negative quantities
-            if (updatedStock.quantity < 0) updatedStock.quantity = 0;
-            await updatedStock.save();
-          }
-
-          // Create Movement Log
+          // Create Movement Log with snapshot for future restoration
           await StockMovement.create({
             stockId: item.stockId,
             transactionId: newTransaction._id,
@@ -105,7 +101,13 @@ exports.createTransaction = async (req, res) => {
             customerId: customerId,
             customerType: transactionType,
             transactionType: transactionType,
+            stockSnapshot,
           });
+
+          // If stock hits 0, DELETE from Stock collection entirely
+          if (updatedStock && updatedStock.quantity <= 0) {
+            await Stock.findByIdAndDelete(item.stockId);
+          }
         }
       }
     }
@@ -241,9 +243,19 @@ exports.updateTransaction = async (req, res) => {
     const transaction = await Transaction.findById(req.params.id);
     if (!transaction) return res.status(404).json({ success: false, message: 'Transaction not found' });
 
-    const { newIssueItems } = req.body;
+    const {
+      newIssueItems, newReceiptItems,
+      receiptTotalWeight: newReceiptTotalWeight, receiptTotalAmount: newReceiptTotalAmount,
+      collectedAmount: newCollectedAmount,
+      paymentMode: newPaymentMode, paymentDetails: newPaymentDetails,
+      goldPaymentWeight: newGoldPaymentWeight, goldPaymentPurity: newGoldPaymentPurity,
+      goldConvertedAmount: newGoldConvertedAmount, convertedGram: newConvertedGram,
+    } = req.body;
     if (!Array.isArray(newIssueItems)) {
       return res.status(400).json({ success: false, message: 'newIssueItems must be an array' });
+    }
+    if (newReceiptItems !== undefined && !Array.isArray(newReceiptItems)) {
+      return res.status(400).json({ success: false, message: 'newReceiptItems must be an array' });
     }
 
     // Build maps keyed by stockId string for comparison
@@ -265,11 +277,18 @@ exports.updateTransaction = async (req, res) => {
 
       if (diff > 0) {
         // Items removed or count reduced — restore to stock
-        const updated = await Stock.findByIdAndUpdate(
-          stockId, { $inc: { quantity: diff } }, { new: true }
-        );
-        if (updated && updated.quantity > 0) {
+        // Read snapshot now (before movements are deleted below)
+        const movement = await StockMovement.findOne({
+          transactionId: transaction._id, stockId, movementType: 'ISSUE',
+        });
+        const existingStock = await Stock.findById(stockId);
+        if (existingStock) {
+          await Stock.findByIdAndUpdate(stockId, { $inc: { quantity: diff } });
           await Stock.findByIdAndUpdate(stockId, { $set: { isAvailable: true } });
+        } else if (movement?.stockSnapshot) {
+          // Stock was deleted when issued — recreate from snapshot
+          const { _id, __v, createdAt, updatedAt, ...snap } = movement.stockSnapshot;
+          await new Stock({ ...snap, _id: stockId, quantity: diff, isAvailable: true }).save();
         }
       } else if (diff < 0) {
         // Count increased — deduct additional from stock
@@ -285,7 +304,7 @@ exports.updateTransaction = async (req, res) => {
           stockId, { $inc: { quantity: -additional } }, { new: true }
         );
         if (updated && updated.quantity <= 0) {
-          await Stock.findByIdAndUpdate(stockId, { $set: { isAvailable: false, quantity: 0 } });
+          await Stock.findByIdAndDelete(stockId);
         }
       }
     }
@@ -305,8 +324,10 @@ exports.updateTransaction = async (req, res) => {
       newGstDetails = { ...newGstDetails, cgstAmount, sgstAmount };
     }
 
-    const receiptTotal = transaction.receiptTotalAmount || 0;
-    const collected = transaction.collectedAmount || 0;
+    const receiptTotal = newReceiptItems !== undefined
+      ? (newReceiptTotalAmount || 0)
+      : (transaction.receiptTotalAmount || 0);
+    const collected = newCollectedAmount !== undefined ? newCollectedAmount : (transaction.collectedAmount || 0);
     const newFinalAmount = parseFloat((newIssueTotalAmount + gstTotal - receiptTotal).toFixed(2));
     const newOutstandingAmount = parseFloat(Math.max(0, newFinalAmount - collected).toFixed(2));
     const newOldBalanceAfter = parseFloat(((transaction.oldBalanceBefore || 0) + newOutstandingAmount).toFixed(2));
@@ -314,6 +335,20 @@ exports.updateTransaction = async (req, res) => {
     // Delta for customer balance
     const balanceDelta = parseFloat((newOldBalanceAfter - (transaction.oldBalanceAfter || 0)).toFixed(2));
     const purchaseDelta = parseFloat((newIssueTotalAmount - (transaction.issueTotalAmount || 0)).toFixed(2));
+
+    // Recompute transactionSubtype to reflect the new item mix
+    const hasIssue = newIssueItems.length > 0;
+    const effectiveReceiptItems = newReceiptItems !== undefined ? newReceiptItems : transaction.receiptItems;
+    const hasReceipt = (effectiveReceiptItems || []).length > 0;
+    const hasPayment = collected > 0;
+    let newSubtype = transaction.transactionSubtype;
+    if (hasIssue && !hasReceipt && !hasPayment) newSubtype = 'ISSUE_ONLY';
+    else if (!hasIssue && hasReceipt && !hasPayment) newSubtype = 'RECEIPT_ONLY';
+    else if (!hasIssue && !hasReceipt && hasPayment) newSubtype = 'PAYMENT_ONLY';
+    else if (hasIssue && hasReceipt && !hasPayment) newSubtype = 'ISSUE_RECEIPT';
+    else if (hasIssue && !hasReceipt && hasPayment) newSubtype = 'ISSUE_PAYMENT';
+    else if (!hasIssue && hasReceipt && hasPayment) newSubtype = 'RECEIPT_PAYMENT';
+    else if (hasIssue && hasReceipt && hasPayment) newSubtype = 'FULL_TRANSACTION';
 
     const updatedTxn = await Transaction.findByIdAndUpdate(
       req.params.id,
@@ -323,11 +358,24 @@ exports.updateTransaction = async (req, res) => {
           issueTotalWeight: newIssueTotalWeight,
           issueTotalPurity: newIssueTotalPurity,
           issueTotalAmount: newIssueTotalAmount,
+          ...(newReceiptItems !== undefined && {
+            receiptItems: newReceiptItems,
+            receiptTotalWeight: newReceiptTotalWeight || 0,
+            receiptTotalAmount: newReceiptTotalAmount || 0,
+          }),
+          transactionSubtype: newSubtype,
           finalAmount: newFinalAmount,
+          collectedAmount: collected,
           outstandingAmount: newOutstandingAmount,
           oldBalanceAfter: newOldBalanceAfter,
           gstDetails: newGstDetails,
           status: newOutstandingAmount <= 0 ? 'PAID' : 'PARTIAL',
+          ...(newPaymentMode !== undefined && { paymentMode: newPaymentMode }),
+          ...(newPaymentDetails !== undefined && { paymentDetails: newPaymentDetails }),
+          ...(newGoldPaymentWeight !== undefined && { goldPaymentWeight: newGoldPaymentWeight }),
+          ...(newGoldPaymentPurity !== undefined && { goldPaymentPurity: newGoldPaymentPurity }),
+          ...(newGoldConvertedAmount !== undefined && { goldConvertedAmount: newGoldConvertedAmount }),
+          ...(newConvertedGram !== undefined && { convertedGram: newConvertedGram }),
         },
       },
       { new: true }
@@ -344,6 +392,7 @@ exports.updateTransaction = async (req, res) => {
     await StockMovement.deleteMany({ transactionId: transaction._id, movementType: 'ISSUE' });
     for (const item of newIssueItems) {
       if (item.stockId) {
+        const stockRecord = await Stock.findById(item.stockId);
         await StockMovement.create({
           stockId: item.stockId,
           transactionId: transaction._id,
@@ -352,6 +401,7 @@ exports.updateTransaction = async (req, res) => {
           weight: item.weight,
           customerId: transaction.customerId,
           transactionType: transaction.transactionType,
+          stockSnapshot: stockRecord ? stockRecord.toObject() : null,
         });
       }
     }
@@ -368,14 +418,22 @@ exports.deleteTransaction = async (req, res) => {
     const transaction = await Transaction.findById(req.params.id);
     if (!transaction) return res.status(404).json({ success: false, message: 'Transaction not found' });
 
-    // 1. Restore all issued stock
+    // 1. Restore all issued stock (stock may have been deleted at issue time)
     for (const item of transaction.issueItems) {
       if (item.stockId && item.count) {
-        const updated = await Stock.findByIdAndUpdate(
-          item.stockId, { $inc: { quantity: item.count } }, { new: true }
-        );
-        if (updated && updated.quantity > 0) {
+        const existingStock = await Stock.findById(item.stockId);
+        if (existingStock) {
+          await Stock.findByIdAndUpdate(item.stockId, { $inc: { quantity: item.count } });
           await Stock.findByIdAndUpdate(item.stockId, { $set: { isAvailable: true } });
+        } else {
+          // Stock was deleted when issued — restore from StockMovement snapshot
+          const movement = await StockMovement.findOne({
+            transactionId: transaction._id, stockId: item.stockId, movementType: 'ISSUE',
+          });
+          if (movement?.stockSnapshot) {
+            const { _id, __v, createdAt, updatedAt, ...snap } = movement.stockSnapshot;
+            await new Stock({ ...snap, _id: item.stockId, quantity: item.count, isAvailable: true }).save();
+          }
         }
       }
     }
