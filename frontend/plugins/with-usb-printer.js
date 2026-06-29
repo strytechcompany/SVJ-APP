@@ -121,34 +121,23 @@ function withUsbMainApplication(config) {
     // Only modify Kotlin MainApplication
     if (modResults.language !== 'kt') return modConfig;
 
-    const IMPORT_LINE = 'import com.srivaishnavi.jewellers.UsbPrinterPackage';
-    const ADD_PACKAGE = 'add(UsbPrinterPackage())';
+    // Already patched — nothing to do
+    if (modResults.contents.includes('UsbPrinterPackage')) return modConfig;
 
-    // Add import if not already present
-    if (!modResults.contents.includes(IMPORT_LINE)) {
-      // Insert after the last "import com.facebook.react" line
-      modResults.contents = modResults.contents.replace(
-        /^(import com\.facebook\.react\.[^\n]+)(\n)/m,
-        `$1$2${IMPORT_LINE}\n`
-      );
-    }
-
-    // Add package registration if not already present
-    if (!modResults.contents.includes(ADD_PACKAGE)) {
-      // Primary: insert immediately inside the apply { } block so `add` is always in scope
-      if (modResults.contents.includes('PackageList(this).packages.apply {')) {
-        modResults.contents = modResults.contents.replace(
-          'PackageList(this).packages.apply {',
-          `PackageList(this).packages.apply {\n              ${ADD_PACKAGE}`
-        );
-      } else if (modResults.contents.includes('Packages that cannot be autolinked')) {
-        // Fallback for older Expo templates that use a different pattern
-        modResults.contents = modResults.contents.replace(
-          /\/\/ Packages that cannot be autolinked[^\n]*/,
-          `// Packages that cannot be autolinked yet can be added manually here\n            ${ADD_PACKAGE}`
-        );
-      }
-    }
+    // Replace PackageList(this).packages.apply { ... } with list concatenation.
+    //
+    // In React Native 0.76 (Expo SDK 52) PackageList.packages is typed as
+    // List<ReactPackage> (immutable), so calling add() inside apply { } causes:
+    //   "Unresolved reference: add"
+    //
+    // The `+` operator is defined on Collection<T> and returns a new List<T>,
+    // which satisfies the List<ReactPackage> return type without needing mutability.
+    //
+    // No explicit import is required — UsbPrinterPackage lives in the same package.
+    modResults.contents = modResults.contents.replace(
+      /PackageList\(this\)\.packages\.apply \{[^}]*\}/,
+      'PackageList(this).packages + listOf(UsbPrinterPackage())'
+    );
 
     return modConfig;
   });
