@@ -5,7 +5,7 @@ const LoginAudit = require('../models/LoginAudit');
 const User = require('../models/User');
 
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '24h' });
+  return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE || '7d' });
 };
 
 // ─── Branded HTML email builder ────────────────────────────────────────────
