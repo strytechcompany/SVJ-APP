@@ -33,6 +33,7 @@ export default function Sidebar({ visible, onClose, navigation, onLogout }) {
     { name: 'Dashboard', icon: 'view-dashboard', route: 'Home' },
     { name: 'Stock Management', icon: 'gold', route: 'Stocks' },
     { name: 'Customers', icon: 'account-group', route: 'Customers' },
+    { name: 'Orders', icon: 'clipboard-list-outline', route: 'Orders' },
     { name: 'Transactions', icon: 'text-box-multiple-outline', route: 'TransactionManagement' },
     { name: 'Line Stocker', icon: 'briefcase-outline', route: 'LineStockDashboard' },
     { name: 'Settings', icon: 'cog-outline', route: 'Settings' },

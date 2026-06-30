@@ -100,7 +100,7 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
       color: #000;
       font-family: monospace;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
@@ -223,10 +223,6 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
       </head>
       <body>
         <div class="receipt-container">
-          <div class="center shop-name">${escapeHtml(shopName)}</div>
-          ${addressLines.map((line) => `<div class="center subline">${escapeHtml(line)}</div>`).join('')}
-          ${phoneLines.length ? `<div class="center subline">Phone : ${escapeHtml(phoneLines.join(' / '))}</div>` : ''}
-
         <div class="divider"></div>
         <div class="center bold">${escapeHtml((transactionType || 'B2B') + ' BILL')}</div>
         <div class="divider"></div>
@@ -241,11 +237,6 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
         ${Number(oldBalanceBefore) ? row('Old Bal:', `${Number(oldBalanceBefore).toFixed(3)}g`) : ''}
         ${Number(advanceBalanceBefore) ? row('Advance:', `${Number(advanceBalanceBefore).toFixed(3)}g`) : ''}
 
-        <div class="divider"></div>
-        <div class="center bold" style="padding: 5px; border: 1px dashed #000;">
-          GOLD RATE TODAY: \u20B9${goldRate}
-        </div>
-
         ${issueItems.length > 0 ? `
           <div class="divider"></div>
           <div class="bold">ISSUED PRODUCTS</div>
@@ -255,9 +246,6 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
             </thead>
             <tbody>${issueRows}</tbody>
           </table>
-          <div class="divider"></div>
-          ${row('Total Weight:', `${issueTotalWeight.toFixed(3)}g`, 'bold')}
-          ${row('Total Amount:', formatMoneyInt(issueTotalAmount), 'bold')}
         ` : ''}
 
         ${receiptItems.length > 0 ? `
@@ -269,9 +257,6 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
             </thead>
             <tbody>${receiptRows}</tbody>
           </table>
-          <div class="divider"></div>
-          ${row('Receipt Total Wt:', `${receiptTotalWeight.toFixed(3)}g`, 'bold')}
-          ${row('Receipt Total Amt:', receiptTotalAmount.toLocaleString('en-IN', {maximumFractionDigits:2}), 'bold')}
         ` : ''}
 
         <div class="divider"></div>
@@ -294,14 +279,6 @@ const generateHTML = async (transaction, isThermal = true, customTamilMsg) => {
         ${row('FINAL AMOUNT:', `\u20B9${finalAmount.toLocaleString('en-IN', {maximumFractionDigits:2})}`, 'bold')}
         ${row('PAID:', `- \u20B9${collectedAmount.toLocaleString('en-IN', {maximumFractionDigits:2})}`, 'bold')}
         ${row('BALANCE DUE:', `\u20B9${Math.max(0, finalAmount - collectedAmount).toLocaleString('en-IN', {maximumFractionDigits:2})}`, 'bold')}
-
-        <div class="divider"></div>
-        <div class="center" style="margin-top: 10px;">${tamilMsg}</div>
-        <div class="center" style="margin-top: 10px;">Thank You For Visiting</div>
-        <div class="center bold">Sri Vaishnavi Jewellers</div>
-        <div class="center">Visit Again</div>
-        <div class="divider"></div>
-        <div class="center" style="margin-top: 4px;">Done by: ${escapeHtml(transaction.createdByName || 'SVJ')}</div>
         </div>
       </body>
     </html>
@@ -431,12 +408,6 @@ const generateThermalReceiptHTML = async (transaction, customTamilMsg) => {
       </head>
       <body>
         <div class="receipt">
-          <div class="shop-header">
-            <div class="center shop-name">${escapeHtml(shopName)}</div>
-          </div>
-          ${addressLines.map((line) => `<div class="center subline">${escapeHtml(line)}</div>`).join('')}
-          ${phoneLine ? `<div class="center subline">Phone : ${escapeHtml(phoneLine)}</div>` : ''}
-
           <hr class="divider" />
           <div class="center section-title">${escapeHtml(billTitle)}</div>
           <hr class="divider" />
@@ -452,9 +423,6 @@ const generateThermalReceiptHTML = async (transaction, customTamilMsg) => {
           ${Number(oldBalanceBefore) ? renderRow('Old Balance:', formatGram(oldBalanceBefore)) : ''}
           ${Number(advanceBalanceBefore) ? renderRow('Advance:', formatGram(advanceBalanceBefore)) : ''}
 
-          <hr class="divider" />
-          <div class="rate-banner">GOLD RATE TODAY : \u20B9${escapeHtml(goldRate)}</div>
-
           ${issueItems.length > 0 ? `
             <hr class="divider" />
             <div class="section-title">ISSUED PRODUCTS</div>
@@ -469,9 +437,6 @@ const generateThermalReceiptHTML = async (transaction, customTamilMsg) => {
               </thead>
               <tbody>${issueRows}</tbody>
             </table>
-            <hr class="divider" />
-            ${renderRow('Total Weight', formatGram(issueTotalWeight), 'right')}
-            ${renderRow('Total Amount', `\u20B9${formatMoneyInt(issueTotalAmount)}`, 'right')}
           ` : ''}
 
           ${receiptItems.length > 0 ? `
@@ -488,9 +453,6 @@ const generateThermalReceiptHTML = async (transaction, customTamilMsg) => {
               </thead>
               <tbody>${receiptRows}</tbody>
             </table>
-            <hr class="divider" />
-            ${renderRow('Receipt Total Weight', formatGram(receiptTotalWeight), 'right')}
-            ${renderRow('Receipt Total Amount', `\u20B9${formatMoney(receiptTotalAmount)}`, 'right')}
           ` : ''}
 
           <hr class="divider" />
@@ -511,15 +473,6 @@ const generateThermalReceiptHTML = async (transaction, customTamilMsg) => {
           ${renderRow('Final Amount', `\u20B9${formatMoney(finalAmount)}`)}
           ${renderRow('Paid', `- \u20B9${formatMoney(collectedAmount)}`)}
           ${renderRow('Balance Due', `\u20B9${formatMoney(balanceDue)}`)}
-
-          <hr class="divider" />
-          <div class="footer">${escapeHtml(tamilMsg)}</div>
-          <div class="footer" style="margin-top: 6px;">Thank You For Visiting</div>
-          <div class="center shop-name" style="font-size: 14px; margin-top: 2px;">${escapeHtml(shopName)}</div>
-          <div class="center subline">Visit Again</div>
-          ${footerMsg ? `<div class="footer" style="margin-top: 4px;">${escapeHtml(footerMsg)}</div>` : ''}
-          <hr class="divider" />
-          <div class="center" style="margin-top: 4px;">Done by: ${escapeHtml(transaction.createdByName || 'SVJ')}</div>
         </div>
       </body>
     </html>`;
@@ -559,17 +512,19 @@ const _sharePDF = async (html, dialogTitle, height, width = THERMAL_WIDTH_PTS) =
 
 // Heights are in PDF points (1pt = 1/72 inch). Each row ≈ 18pt, section
 // headers/dividers ≈ 14pt each. Keep estimates tight — excess = blank paper.
+// Base reduced: shop header (~80), gold rate (~40), total rows per section (~36×2),
+// and footer section (~120) have been removed from the print template.
 const calculateTransactionHeight = (transaction) => {
   const issueCount = transaction.issueItems?.length || 0;
   const receiptCount = transaction.receiptItems?.length || 0;
 
-  let h = 620; // narrower 58mm paper needs more space for wrapping
-  if (issueCount > 0) h += 54 + (issueCount * 26);
-  if (receiptCount > 0) h += 54 + (receiptCount * 26);
+  let h = 430; // fixed content: bill no, date, customer info, payment details, summary
+  if (issueCount > 0) h += 40 + (issueCount * 26);
+  if (receiptCount > 0) h += 40 + (receiptCount * 26);
   if (transaction.gstDetails?.isOn) h += 28;
   if (transaction.description) h += 36;
 
-  return Math.min(Math.max(h, 680), 1500);
+  return Math.min(Math.max(h, 520), 1500);
 };
 
 export const PrintService = {
@@ -949,6 +904,112 @@ const calculateLineStockSettlementHeight = (settlement) => {
     h += 25 + (settlement.returnedItems.length * 18);
   }
   return h + 25;
+};
+
+// ─── Order HTML generator (58mm thermal) ────────────────────────────────────
+const generateOrderHTML = (order) => {
+  const customer = order.customer || order.customerId || {};
+  const orderItems = order.orderItems || [];
+  const paymentMode = order.paymentMode || 'None';
+  const goldRate = order.goldRate || order.activeGoldRate || 0;
+  const advanceTotalGram = order.advanceTotalGram || order.confirmedPayment?.grams || 0;
+  const oldBalanceBefore = order.oldBalanceBefore ?? 0;
+  const oldBalanceAfter = order.oldBalanceAfter ?? oldBalanceBefore;
+  const advanceBalanceBefore = order.advanceBalanceBefore ?? 0;
+  const advanceBalanceAfter = order.advanceBalanceAfter ?? advanceBalanceBefore;
+  const orderNumber = order.orderNumber || 'Preview';
+  const dateStr = new Date(order.createdAt || Date.now()).toLocaleDateString('en-GB');
+  const timeStr = new Date(order.createdAt || Date.now()).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+  const fmt3 = (v) => Number(v || 0).toFixed(3);
+  const fmtMoney = (v) => Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-GB') : '—';
+  const row = (label, value, cls = '') =>
+    `<div class="row ${cls}"><div>${label}</div><div>${value}</div></div>`;
+
+  const itemsHTML = orderItems.map((item, i) => `
+    ${i > 0 ? '<div class="light-divider"></div>' : ''}
+    ${row('Item:', escapeHtml(item.itemName), 'bold')}
+    ${row('Weight:', fmt3(item.itemWeight) + 'g')}
+    ${row('Cust. Delivery:', fmtDate(item.deliveryDateByCustomer))}
+    ${row('Ready By:', fmtDate(item.deliveryDateByGiver))}
+    ${item.notes ? row('Notes:', escapeHtml(item.notes)) : ''}
+  `).join('');
+
+  return `<!DOCTYPE html><html><head>
+    <meta charset="UTF-8" />
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      body { font-family: 'Courier New', monospace; font-size: 12px; width: 100%; color: #111; padding: 4px; }
+      .center { text-align: center; }
+      .bold { font-weight: 800; }
+      .divider { border-top: 1px dashed #555; margin: 5px 0; }
+      .light-divider { border-top: 1px dotted #ccc; margin: 4px 0; }
+    .row { display: flex; justify-content: space-between; padding: 2px 0; }
+      .section-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #666; margin: 4px 0 3px; }
+    </style></head><body>
+    <div class="center bold" style="font-size:14px; letter-spacing:2px; margin-bottom:4px;">ORDER RECEIPT</div>
+    <div class="divider"></div>
+    ${row('Order #:', orderNumber, 'bold')}
+    ${row('Date:', dateStr)}
+    ${row('Time:', timeStr)}
+    <div class="divider"></div>
+    <div class="section-label">CUSTOMER</div>
+    ${row('Name:', escapeHtml(customer.customerName || '—'), 'bold')}
+    ${row('Phone:', escapeHtml(customer.phoneNumber || '—'))}
+    ${(customer.shopName || customer.dealerCompanyName) ? row('Shop:', escapeHtml(customer.shopName || customer.dealerCompanyName)) : ''}
+    <div class="divider"></div>
+    <div class="section-label">ORDER ITEMS</div>
+    ${itemsHTML}
+    <div class="divider"></div>
+    ${paymentMode !== 'None' ? `
+      <div class="section-label">PAYMENT</div>
+      ${row('Mode:', paymentMode)}
+      ${paymentMode === 'Cash' ? row('Amount:', '₹' + fmtMoney(order.paymentAmount || 0)) : ''}
+      ${paymentMode === 'Cash' && goldRate > 0 ? row('Converted:', fmt3(advanceTotalGram) + 'g') : ''}
+      ${paymentMode === 'Gold' ? row('Gold Weight:', fmt3(order.goldPayWeight || 0) + 'g') : ''}
+      ${paymentMode === 'Gold' ? row('Purity:', escapeHtml(order.goldPayPurity || '22K (916)')) : ''}
+      <div class="divider"></div>
+    ` : ''}
+    <div class="section-label">SUMMARY</div>
+    ${row('Old Balance (Before):', fmt3(oldBalanceBefore) + 'g')}
+    ${row('Old Balance (After):', fmt3(oldBalanceAfter) + 'g')}
+    ${row('Advance (Before):', fmt3(advanceBalanceBefore) + 'g')}
+    ${row('Advance Given:', '+' + fmt3(advanceTotalGram) + 'g')}
+    ${row('New Advance:', fmt3(advanceBalanceAfter) + 'g', 'bold')}
+    ${order.notes ? `<div class="divider"></div><div style="font-size:11px;font-style:italic;">Note: ${escapeHtml(order.notes)}</div>` : ''}
+  </body></html>`;
+};
+
+const calculateOrderHeight = (order) => {
+  const itemCount = order.orderItems?.length || 1;
+  const hasPayment = order.paymentMode && order.paymentMode !== 'None';
+  let h = 340 + (itemCount * 70);
+  if (hasPayment) h += 60;
+  return Math.min(Math.max(h, 400), 1200);
+};
+
+export const OrderPrintService = {
+  printThermal: async (order) => {
+    if (!acquire()) throw new Error('A print action is already in progress.');
+    try {
+      const html = generateOrderHTML(order);
+      const height = calculateOrderHeight(order);
+      await _printViaPDF(html, height);
+    } finally {
+      release();
+    }
+  },
+  shareWhatsApp: async (order) => {
+    if (!acquire()) throw new Error('A share action is already in progress.');
+    try {
+      const html = generateOrderHTML(order);
+      const height = calculateOrderHeight(order);
+      await _sharePDF(html, 'Share Order Bill', height);
+    } finally {
+      release();
+    }
+  },
 };
 
 export const LineStockSettlementPrintService = {
