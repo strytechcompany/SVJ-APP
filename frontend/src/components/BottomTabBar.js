@@ -16,11 +16,12 @@ const WHITE = '#FFFFFF';
 const INACTIVE = '#8A7560';
 
 const TABS = [
-  { key: 'Home', label: 'Home', icon: 'home' },
+  { key: 'Home',    label: 'Home',    icon: 'home' },
   { key: 'Reports', label: 'Reports', icon: 'file-chart' },
-  { key: 'Profile', label: '', icon: 'account', isCenter: true },
-  { key: 'Stocks', label: 'Stocks', icon: 'warehouse' },
-  { key: 'Settings', label: 'Settings', icon: 'cog' },
+  { key: 'Orders',  label: 'Orders',  icon: 'clipboard-list' },
+  { key: 'Profile', label: '',        icon: 'account', isCenter: true },
+  { key: 'Stocks',  label: 'Stocks',  icon: 'warehouse' },
+  { key: 'Settings',label: 'Settings',icon: 'cog' },
 ];
 
 export default function BottomTabBar({ state, descriptors, navigation }) {

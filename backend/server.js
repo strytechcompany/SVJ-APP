@@ -19,6 +19,7 @@ const expenseRoutes = require('./routes/expenseRoutes');
 const lineStockRoutes = require('./routes/lineStockRoutes');
 const settingRoutes = require('./routes/settingRoutes');
 const userRoutes = require('./routes/userRoutes');
+const orderRoutes = require('./routes/orderRoutes');
 const { loadUsers } = require('./services/authStore');
 const Customer = require('./models/Customer');
 
@@ -46,6 +47,7 @@ app.use('/api/expenses', expenseRoutes);
 app.use('/api/linestock', lineStockRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/orders', orderRoutes);
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -127,10 +129,25 @@ const startServer = async () => {
   app.listen(PORT, async () => {
     console.log(`Server running on port ${PORT}`);
     await seedDatabase();
+    await purgeInactiveStocks();
   });
 };
 
 startServer();
+
+// Cleans up ghost records left behind by the old soft-delete (isActive: false).
+// Runs once at every server start — safe to keep permanently.
+const purgeInactiveStocks = async () => {
+  try {
+    const Stock = require('./models/Stock');
+    const result = await Stock.deleteMany({ isActive: false });
+    if (result.deletedCount > 0) {
+      console.log(`[Startup] Purged ${result.deletedCount} soft-deleted stock record(s)`);
+    }
+  } catch (err) {
+    console.warn('[Startup] Could not purge inactive stocks:', err.message);
+  }
+};
 
 const seedDatabase = async () => {
   try {

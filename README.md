@@ -31,3 +31,4 @@ Use the Expo options to run on Android, iOS, or web.
 
 - Do not commit `node_modules`, `.env`, Expo cache, or local tool folders.
 - Thermal bill printing is handled in `frontend/src/services/PrintService.js`.
+# SVJ-APP

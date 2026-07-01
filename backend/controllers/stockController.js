@@ -1,5 +1,17 @@
 const Stock = require('../models/Stock');
 
+const parseNumericValue = (value) => {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+
+  const normalized = String(value).replace(/,/g, '').trim();
+  const match = normalized.match(/-?\d*\.?\d+/);
+  if (!match) return 0;
+
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : 0;
+};
+
 // ─── Create Stock ────────────────────────────────────────────────────────────
 exports.createStock = async (req, res) => {
   try {
@@ -76,8 +88,18 @@ exports.getAllStock = async (req, res) => {
       scan = '',      // scan=true bypasses isActive/isAvailable filters for scanner lookups
     } = req.query;
 
-    // When called from a scanner, skip availability filters so all items are searchable
-    const query = scan === 'true' ? {} : { isActive: true, isAvailable: { $ne: false } };
+    console.log('[getAllStock] query params:', {
+      search,
+      category,
+      page,
+      limit,
+      scan,
+    });
+
+    // When called from a scanner, skip the isActive filter so all items are searchable.
+    // isAvailable is NOT filtered here — items issued via line stock (isAvailable=false)
+    // still belong in the stock view so the owner can track them.
+    const query = scan === 'true' ? {} : { isActive: true };
 
     // Category filter
     if (category && category !== 'All') {
@@ -99,33 +121,58 @@ exports.getAllStock = async (req, res) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const total = await Stock.countDocuments(query);
 
+    console.log('[getAllStock] mongo query:', JSON.stringify(query), 'skip=', skip, 'total=', total);
+
     const stocks = await Stock.find(query)
       .sort({ designName: 1, createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit))
-      .populate('createdBy', 'name');
+      .lean();
 
     // Group by designName
     const grouped = {};
     stocks.forEach((item) => {
-      const key = item.designName.toUpperCase();
+      const designName = String(item.designName || '').trim();
+      const key = designName ? designName.toUpperCase() : String(item._id);
       if (!grouped[key]) {
         grouped[key] = {
-          designName: item.designName,
+          designName: designName || 'Untitled',
+          groupKey: key,
           records: [],
           totalQty: 0,
           totalNetWeight: 0,
+          totalStockWeight: 0,
+          totalWeight: 0,
         };
       }
       grouped[key].records.push(item);
-      grouped[key].totalQty += item.quantity;
-      grouped[key].totalNetWeight += item.netWeight * item.quantity;
+      const quantity = parseNumericValue(item.quantity ?? item.qty ?? item.pcs ?? item.totalQty);
+      const weight = parseNumericValue(
+        item.grossWeight ??
+        item.netWeight ??
+        item.totalWeight ??
+        item.weight
+      );
+      grouped[key].totalQty += quantity;
+      grouped[key].totalNetWeight += weight;
+      grouped[key].totalStockWeight += weight;
+      grouped[key].totalWeight += weight;
     });
 
     const groupedArray = Object.values(grouped).map((g) => ({
       ...g,
+      totalQty: parseFloat(g.totalQty.toFixed(3)),
       totalNetWeight: parseFloat(g.totalNetWeight.toFixed(3)),
+      totalStockWeight: parseFloat(g.totalStockWeight.toFixed(3)),
+      totalWeight: parseFloat(g.totalWeight.toFixed(3)),
     }));
+
+    console.log('[getAllStock] fetched docs:', stocks.length, 'grouped results:', groupedArray.length);
+    console.log('[getAllStock] grouped totals:', groupedArray.reduce((acc, group) => ({
+      totalDesigns: acc.totalDesigns + 1,
+      totalQuantity: acc.totalQuantity + parseNumericValue(group.totalQty),
+      totalStockWeight: acc.totalStockWeight + parseNumericValue(group.totalStockWeight),
+    }), { totalDesigns: 0, totalQuantity: 0, totalStockWeight: 0 }));
 
     res.json({
       success: true,
@@ -139,6 +186,7 @@ exports.getAllStock = async (req, res) => {
     });
   } catch (error) {
     console.error('getAllStock error:', error.message);
+    console.error('getAllStock stack:', error.stack);
     res.status(500).json({ success: false, message: 'Server error fetching stock' });
   }
 };
@@ -146,29 +194,34 @@ exports.getAllStock = async (req, res) => {
 // ─── Get Stock Summary ────────────────────────────────────────────────────────
 exports.getStockSummary = async (req, res) => {
   try {
-    const result = await Stock.aggregate([
-      { $match: { isActive: true } },
-      {
-        $group: {
-          _id: null,
-          totalItems: { $sum: 1 },
-          totalQuantity: { $sum: '$quantity' },
-          totalNetWeight: { $sum: { $multiply: ['$netWeight', '$quantity'] } },
-        },
-      },
-    ]);
+    const toNumber = parseNumericValue;
 
-    // Count distinct design names
-    const designCount = await Stock.distinct('designName', { isActive: true });
+    const getQuantity = (doc) => toNumber(
+      doc?.quantity ?? doc?.qty ?? doc?.pcs ?? doc?.totalQty
+    );
 
-    const summary =
-      result.length > 0
-        ? {
-            totalDesigns: designCount.length,
-            totalQuantity: result[0].totalQuantity,
-            totalNetWeight: parseFloat(result[0].totalNetWeight.toFixed(3)),
-          }
-        : { totalDesigns: 0, totalQuantity: 0, totalNetWeight: 0 };
+    const getWeight = (doc) => toNumber(
+      doc?.grossWeight ??
+      doc?.netWeight ??
+      doc?.totalWeight ??
+      doc?.weight ??
+      0
+    );
+
+    const stocks = await Stock.find({}).lean();
+    console.log('[getStockSummary] total records fetched from MongoDB:', stocks.length);
+
+    const summary = stocks.reduce((acc, doc) => {
+      acc.totalDesigns += 1;
+      acc.totalQuantity += getQuantity(doc);
+      acc.totalStockWeight += getWeight(doc);
+      return acc;
+    }, { totalDesigns: 0, totalQuantity: 0, totalStockWeight: 0 });
+
+    summary.totalNetWeight = parseFloat(summary.totalStockWeight.toFixed(3));
+    summary.totalStockWeight = parseFloat(summary.totalStockWeight.toFixed(3));
+
+    console.log('[getStockSummary] totals:', summary);
 
     res.json({ success: true, data: summary });
   } catch (error) {
@@ -316,16 +369,30 @@ exports.updateStock = async (req, res) => {
   }
 };
 
-// ─── Delete Stock (soft delete) ───────────────────────────────────────────────
+// ─── Delete Stock ─────────────────────────────────────────────────────────────
 exports.deleteStock = async (req, res) => {
   try {
-    const stock = await Stock.findOne({ _id: req.params.id, isActive: true });
+    const stock = await Stock.findById(req.params.id);
     if (!stock) {
       return res.status(404).json({ success: false, message: 'Stock item not found' });
     }
 
-    stock.isActive = false;
-    await stock.save();
+    const Transaction = require('../models/Transaction');
+    const LineStockTransaction = require('../models/LineStockTransaction');
+
+    const [txnRef, lineRef] = await Promise.all([
+      Transaction.exists({ 'issueItems.stockId': stock._id }),
+      LineStockTransaction.exists({ 'issuedProducts.stockId': stock._id }),
+    ]);
+
+    if (txnRef || lineRef) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot delete — this item is linked to existing transactions. Contact admin to resolve.',
+      });
+    }
+
+    await Stock.findByIdAndDelete(req.params.id);
 
     res.json({ success: true, message: 'Stock item deleted successfully' });
   } catch (error) {

@@ -7,6 +7,7 @@ import { CustomerProvider } from './src/context/CustomerContext';
 import { TransactionProvider } from './src/context/TransactionContext';
 import { ExpenseProvider } from './src/context/ExpenseContext';
 import { SettingsProvider } from './src/context/SettingsContext';
+import { OrderProvider } from './src/context/OrderContext';
 import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
@@ -19,7 +20,9 @@ export default function App() {
               <CustomerProvider>
                 <TransactionProvider>
                   <ExpenseProvider>
-                    <AppNavigator />
+                    <OrderProvider>
+                      <AppNavigator />
+                    </OrderProvider>
                   </ExpenseProvider>
                 </TransactionProvider>
               </CustomerProvider>

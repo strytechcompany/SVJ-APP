@@ -59,6 +59,12 @@ import LineStockSettlementBillPreviewScreen from '../screens/linestock/LineStock
 // Settings sub-screens
 import AddMemberScreen from '../screens/settings/AddMemberScreen';
 
+// Orders module
+import OrdersScreen from '../screens/orders/OrdersScreen';
+import CustomerSearchScreen from '../screens/orders/CustomerSearchScreen';
+import CreateOrderScreen from '../screens/orders/CreateOrderScreen';
+import OrderBillPreviewScreen from '../screens/orders/OrderBillPreviewScreen';
+
 // Custom bottom bar
 import BottomTabBar from '../components/BottomTabBar';
 
@@ -73,6 +79,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Reports" component={ReportsScreen} />
+      <Tab.Screen name="Orders" component={OrdersScreen} />
       <Tab.Screen name="Add" component={AddScreen} />
       <Tab.Screen name="Stocks" component={StockManagementScreen} />
       <Tab.Screen name="Settings" component={SettingsScreen} />
@@ -134,6 +141,12 @@ export default function AppNavigator() {
 
             {/* Settings Sub-screens */}
             <Stack.Screen name="AddMember" component={AddMemberScreen} />
+
+            {/* Orders Module */}
+            <Stack.Screen name="Orders" component={OrdersScreen} />
+            <Stack.Screen name="OrderCustomerSearch" component={CustomerSearchScreen} />
+            <Stack.Screen name="CreateOrder" component={CreateOrderScreen} />
+            <Stack.Screen name="OrderBillPreview" component={OrderBillPreviewScreen} />
 
             {/* Customers Module */}
             <Stack.Screen name="Customers" component={CustomerListScreen} />

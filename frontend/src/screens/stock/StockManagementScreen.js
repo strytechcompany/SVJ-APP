@@ -156,7 +156,7 @@ export default function StockManagementScreen({ navigation }) {
         {activeTab === 'Showroom' ? (
           <FlatList
             data={stocks}
-            keyExtractor={(item) => item.designName}
+            keyExtractor={(item, index) => item.groupKey || item.designName || String(index)}
             ListHeaderComponent={
               <View>
                 {renderShowroomSummary()}

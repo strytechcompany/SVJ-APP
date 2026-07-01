@@ -15,6 +15,18 @@ const GOLD = '#D4AF37';
 const DARK_BROWN = '#4B2E05';
 const HEADER_BG = '#3D2200';
 
+const parseNumericValue = (value) => {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+
+  const normalized = String(value).replace(/,/g, '').trim();
+  const match = normalized.match(/-?\d*\.?\d+/);
+  if (!match) return 0;
+
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : 0;
+};
+
 const CARDS = [
   {
     key: 'totalDesigns',
@@ -33,8 +45,8 @@ const CARDS = [
     bg: '#2C1810',
   },
   {
-    key: 'totalNetWeight',
-    label: 'Weight',
+    key: 'totalStockWeight',
+    label: 'Total Stock Weight',
     icon: 'scale',
     unit: 'g',
     color: '#D4AF37',
@@ -44,8 +56,8 @@ const CARDS = [
 
 export default function SummaryCards({ summary = {} }) {
   const formatValue = (key, value) => {
-    if (key === 'totalNetWeight') return Number(value || 0).toFixed(3);
-    return Number(value || 0).toLocaleString('en-IN');
+    if (key === 'totalNetWeight' || key === 'totalStockWeight') return parseNumericValue(value).toFixed(3);
+    return parseNumericValue(value).toLocaleString('en-IN');
   };
 
   return (

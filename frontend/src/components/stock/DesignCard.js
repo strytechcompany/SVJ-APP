@@ -13,6 +13,39 @@ const GOLD = '#D4AF37';
 const DARK_BROWN = '#4B2E05';
 const HEADER_BG = '#3D2200';
 
+const toNumber = (value) => {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+};
+
+const parseNumericValue = (value) => {
+  if (value === null || value === undefined || value === '') return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+
+  const normalized = String(value).replace(/,/g, '').trim();
+  const match = normalized.match(/-?\d*\.?\d+/);
+  if (!match) return 0;
+
+  const num = Number(match[0]);
+  return Number.isFinite(num) ? num : 0;
+};
+
+const getQuantity = (item) => toNumber(
+  parseNumericValue(
+    item && typeof item === 'object'
+      ? (item.quantity ?? item.qty ?? item.pcs ?? item.totalQty)
+      : item
+  )
+);
+
+const getWeight = (item) => toNumber(
+  parseNumericValue(
+    item && typeof item === 'object'
+      ? (item.grossWeight ?? item.netWeight ?? item.totalWeight ?? item.weight ?? 0)
+      : item
+  )
+);
+
 function ItemRow({ item, onEdit, onDelete, onPress }) {
   return (
     <TouchableOpacity
@@ -47,17 +80,17 @@ function ItemRow({ item, onEdit, onDelete, onPress }) {
         <View style={styles.itemMetaRow}>
           <View style={styles.metaItem}>
             <Text style={styles.metaLabel}>Qty</Text>
-            <Text style={styles.metaValue}>{item.quantity}</Text>
+            <Text style={styles.metaValue}>{getQuantity(item)}</Text>
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Text style={styles.metaLabel}>Net Wt</Text>
-            <Text style={styles.metaValue}>{Number(item.netWeight).toFixed(3)} g</Text>
+            <Text style={styles.metaValue}>{getWeight(item.netWeight).toFixed(3)} g</Text>
           </View>
           <View style={styles.metaDivider} />
           <View style={styles.metaItem}>
             <Text style={styles.metaLabel}>Gross Wt</Text>
-            <Text style={styles.metaValue}>{Number(item.grossWeight).toFixed(3)} g</Text>
+            <Text style={styles.metaValue}>{getWeight(item.grossWeight).toFixed(3)} g</Text>
           </View>
         </View>
       </View>
@@ -99,10 +132,31 @@ function ItemRow({ item, onEdit, onDelete, onPress }) {
 export default function DesignCard({ group, onDelete, onEdit, onItemPress }) {
   const [expanded, setExpanded] = useState(true);
 
-  const totalQty = group.records.reduce((sum, r) => sum + r.quantity, 0);
-  const totalWeight = group.records
-    .reduce((sum, r) => sum + r.netWeight * r.quantity, 0)
+  const recordsTotalQty = group.records.reduce((sum, r) => {
+    const qty = getQuantity(r);
+    if (!Number.isFinite(parseNumericValue(r.quantity ?? r.qty ?? r.pcs ?? r.totalQty))) {
+      console.warn('[DesignCard] Invalid quantity detected:', {
+        designName: group.designName,
+        itemId: r._id,
+        quantity: r.quantity ?? r.qty ?? r.pcs ?? r.totalQty,
+      });
+    }
+    return sum + qty;
+  }, 0);
+  const totalQty = recordsTotalQty || getQuantity(group.totalQty);
+  const recordsTotalWeight = group.records
+    .reduce((sum, r) => {
+      return sum + getWeight(r);
+    }, 0)
     .toFixed(3);
+  const totalWeight = recordsTotalWeight !== '0.000'
+    ? recordsTotalWeight
+    : getWeight({
+      grossWeight: group.totalWeight ?? group.totalNetWeight ?? group.totalStockWeight,
+      netWeight: group.totalWeight ?? group.totalNetWeight ?? group.totalStockWeight,
+      totalWeight: group.totalWeight ?? group.totalNetWeight ?? group.totalStockWeight,
+      weight: group.totalWeight ?? group.totalNetWeight ?? group.totalStockWeight,
+    }).toFixed(3);
 
   return (
     <View style={styles.card}>

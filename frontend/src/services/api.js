@@ -42,6 +42,8 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    const fullUrl = `${config.baseURL}${config.url}`;
+    console.log(`[API] ${config.method?.toUpperCase()} ${fullUrl}`);
     return config;
   },
   (error) => Promise.reject(error)
@@ -50,7 +52,32 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error.response && error.response.status === 401) {
+    const fullUrl = error.config
+      ? `${error.config.baseURL}${error.config.url}`
+      : 'unknown URL';
+    const status = error.response?.status;
+    const contentType = error.response?.headers?.['content-type'] || '';
+
+    if (status === 404 && contentType.includes('text/plain')) {
+      // text/plain 404 = Render infrastructure response — the Node.js server is NOT running.
+      // Our Express catch-all always returns application/json.
+      console.error(
+        `[API] SERVER DOWN — ${fullUrl}\n` +
+        `  The backend is not running at: ${API_BASE_URL}\n` +
+        `  Render service is suspended or the URL has changed.\n` +
+        `  Fix: go to render.com, check the service, redeploy, and update config.js.`
+      );
+    } else if (status === 404) {
+      console.error(`[API] 404 Route Not Found — ${fullUrl}`);
+    } else if (status === 401) {
+      console.warn(`[API] 401 Unauthorized — ${fullUrl}`);
+    } else if (status === 500) {
+      console.error(`[API] 500 Server Error — ${fullUrl}`, error.response?.data);
+    } else {
+      console.error(`[API] ${status ?? 'Network Error'} — ${fullUrl}`, error.message);
+    }
+
+    if (status === 401) {
       // If we get an Unauthorized error, the token is invalid or expired.
       // Clear storage so the user isn't trapped in a 401 loop
       const token = await AsyncStorage.getItem('token');
@@ -163,6 +190,14 @@ export const lineStockAPI = {
   issueStock: (data) => api.post('/linestock/issue', data),
   settleStock: (data) => api.post('/linestock/settle', data),
   getSettlementById: (id) => api.get(`/linestock/settlement/${id}`),
+};
+
+export const orderAPI = {
+  create: (data) => api.post('/orders/create', data),
+  getAll: (params) => api.get('/orders/all', { params }),
+  getById: (id) => api.get(`/orders/${id}`),
+  updateStatus: (id, status) => api.put(`/orders/${id}/status`, { status }),
+  remove: (id) => api.delete(`/orders/${id}`),
 };
 
 export default api;

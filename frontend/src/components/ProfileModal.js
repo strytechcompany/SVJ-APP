@@ -1,15 +1,31 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../context/SettingsContext';
 
 const HEADER_BG = '#3D2200';
 const GOLD = '#D4AF37';
 
+const NAV_ITEMS = [
+  { icon: 'clipboard-list',    label: 'Orders',      route: 'Orders' },
+  { icon: 'account-group',     label: 'Customers',   route: 'Customers' },
+  { icon: 'cash-register',     label: 'Transactions',route: 'TransactionManagement' },
+  { icon: 'warehouse',         label: 'Line Stock',  route: 'LineStockDashboard' },
+  { icon: 'piggy-bank-outline',label: 'Chit Fund',   route: 'ChitFund' },
+  { icon: 'receipt',           label: 'Expenses',    route: 'Expenses' },
+];
+
 export default function ProfileModal({ visible, onClose }) {
   const { user } = useAuth();
   const { settings } = useSettings();
+  const navigation = useNavigation();
+
+  const goTo = (route) => {
+    onClose();
+    navigation.navigate(route);
+  };
 
   if (!user || !settings) return null;
 
@@ -41,9 +57,31 @@ export default function ProfileModal({ visible, onClose }) {
 
               <View style={styles.divider} />
 
+              {/* Quick Navigation */}
+              <View style={styles.navSection}>
+                <Text style={styles.sectionTitle}>Quick Access</Text>
+                <View style={styles.navGrid}>
+                  {NAV_ITEMS.map((item) => (
+                    <TouchableOpacity
+                      key={item.route}
+                      style={styles.navItem}
+                      onPress={() => goTo(item.route)}
+                      activeOpacity={0.75}
+                    >
+                      <View style={styles.navIconBox}>
+                        <MaterialCommunityIcons name={item.icon} size={22} color={GOLD} />
+                      </View>
+                      <Text style={styles.navLabel}>{item.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
               <View style={styles.shopSection}>
                 <Text style={styles.sectionTitle}>Shop Contact Info</Text>
-                
+
                 <View style={styles.infoRow}>
                   <MaterialCommunityIcons name="store" size={20} color={GOLD} style={styles.icon} />
                   <Text style={styles.infoText}>{shopProfile.shopName}</Text>
